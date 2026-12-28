@@ -750,6 +750,39 @@ def validate_category_ids(suggestions, valid_ids):
     }
 
 
+# Catch-all categories analyze agents must not suggest. agents/analyze.md
+# names the same categories in its do-not-suggest list; change both
+# together. Lowercase; matched against each category's slug and name.
+CATCHALL_CATEGORY_NAMES = frozenset({'uncategorized', 'asides'})
+
+
+def catchall_category_ids(categories, names=CATCHALL_CATEGORY_NAMES):
+    """
+    Find the term IDs of the catch-all categories in an exported category
+    list, for validate_no_catchall_categories().
+
+    A category counts when its slug or its display name, compared
+    case-insensitively, is in `names`. Matching the slug catches an
+    "Uncategorized" that was renamed (its slug stays `uncategorized`);
+    matching the name catches one whose slug was changed.
+
+    Args:
+        categories: Exported category dicts (each with 'term_id', 'slug'
+            and 'name').
+        names: Catch-all names/slugs. Defaults to CATCHALL_CATEGORY_NAMES.
+
+    Returns:
+        Set of int term IDs. Empty if the site has none of the listed
+        categories.
+    """
+    names = {n.strip().lower() for n in names}
+    return {
+        cat['term_id'] for cat in categories
+        if str(cat.get('slug') or '').strip().lower() in names
+        or str(cat.get('name') or '').strip().lower() in names
+    }
+
+
 def validate_no_catchall_categories(suggestions, catchall_ids):
     """
     Flag suggestions that put a post in a catch-all category.
@@ -763,10 +796,9 @@ def validate_no_catchall_categories(suggestions, catchall_ids):
     Args:
         suggestions: List of suggestion dicts (each with a 'cats' list of
             integer term IDs).
-        catchall_ids: Iterable of catch-all category term IDs (ints):
-            the categories named in the analyze prompt's do-not-suggest
-            list. The site default is not included unless it is on that
-            list.
+        catchall_ids: Iterable of catch-all category term IDs (ints),
+            usually from catchall_category_ids(). The site default is not
+            included unless it is on the do-not-suggest list.
 
     Returns:
         A dict with keys:
@@ -776,6 +808,8 @@ def validate_no_catchall_categories(suggestions, catchall_ids):
             catchall_counts (Counter): catch-all term ID -> count of
                 occurrences.
             errors (list[str]): Human-readable error descriptions.
+            warnings (list[str]): Set when catchall_ids is empty, so a
+                check that had nothing to look for doesn't pass silently.
     """
     catchall_ids = set(catchall_ids)
     flagged = {}
@@ -795,11 +829,20 @@ def validate_no_catchall_categories(suggestions, catchall_ids):
             + f'): {post_ids[:20]}{"…" if len(post_ids) > 20 else ""}'
         )
 
+    warnings = []
+    if not catchall_ids:
+        warnings.append(
+            'No catch-all category IDs were given, so nothing was checked. '
+            'The site may have no "Uncategorized" or "Asides" category; '
+            'confirm that before relying on this check.'
+        )
+
     return {
         'valid': len(errors) == 0,
         'flagged_posts': flagged,
         'catchall_counts': counts,
         'errors': errors,
+        'warnings': warnings,
     }
 
 

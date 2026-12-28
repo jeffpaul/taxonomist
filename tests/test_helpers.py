@@ -8,6 +8,7 @@ runs on the user's machine, independent of WordPress.
 
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ from helpers import (
     aggregate_tag_results,
     batch_manifest_path,
     calculate_batch_size,
+    catchall_category_ids,
     compute_batch_fingerprint,
     find_incomplete_batches,
     find_similar_tags,
@@ -1346,10 +1348,17 @@ class TestValidateNoCatchallCategories(unittest.TestCase):
         check = validate_no_catchall_categories(suggestions, [7])
         self.assertFalse(check['valid'])
 
-    def test_empty_catchall_ids_passes(self):
+    def test_empty_catchall_ids_warns(self):
+        """An empty catch-all set has nothing to check: it stays valid,
+        but must say so instead of passing silently."""
         suggestions = [{'post_id': 1, 'cats': [12]}]
         check = validate_no_catchall_categories(suggestions, set())
         self.assertTrue(check['valid'])
+        self.assertEqual(len(check['warnings']), 1)
+
+    def test_no_warning_when_catchall_ids_given(self):
+        check = validate_no_catchall_categories([{'post_id': 1, 'cats': [12]}], {1})
+        self.assertEqual(check['warnings'], [])
 
     def test_empty_suggestions_and_cats(self):
         self.assertTrue(validate_no_catchall_categories([], {1})['valid'])
@@ -1357,6 +1366,64 @@ class TestValidateNoCatchallCategories(unittest.TestCase):
             [{'post_id': 1, 'cats': []}], {1}
         )
         self.assertTrue(check['valid'])
+
+
+class TestCatchallCategoryIds(unittest.TestCase):
+    """Tests for picking catch-all term IDs out of an exported category list."""
+
+    def test_matches_default_names(self):
+        categories = [
+            {'term_id': 1, 'name': 'Uncategorized', 'slug': 'uncategorized'},
+            {'term_id': 7, 'name': 'Asides', 'slug': 'asides'},
+            {'term_id': 12, 'name': 'Tech', 'slug': 'tech'},
+        ]
+        self.assertEqual(catchall_category_ids(categories), {1, 7})
+
+    def test_matches_renamed_category_by_slug(self):
+        """A renamed "Uncategorized" keeps its slug, so it still counts."""
+        categories = [
+            {'term_id': 1, 'name': 'Misc', 'slug': 'uncategorized'},
+            {'term_id': 12, 'name': 'Tech', 'slug': 'tech'},
+        ]
+        self.assertEqual(catchall_category_ids(categories), {1})
+
+    def test_matches_name_case_insensitively(self):
+        categories = [{'term_id': 7, 'name': 'ASIDES', 'slug': 'asides-2'}]
+        self.assertEqual(catchall_category_ids(categories), {7})
+
+    def test_site_default_is_not_a_catchall_by_itself(self):
+        """Regression: a real-topic default ("Tech") must not be flagged."""
+        categories = [
+            {'term_id': 12, 'name': 'Tech', 'slug': 'tech'},
+            {'term_id': 34, 'name': 'Personal', 'slug': 'personal'},
+        ]
+        self.assertEqual(catchall_category_ids(categories), set())
+
+    def test_custom_names(self):
+        categories = [
+            {'term_id': 1, 'name': 'Non classé', 'slug': 'non-classe'},
+            {'term_id': 12, 'name': 'Tech', 'slug': 'tech'},
+        ]
+        self.assertEqual(catchall_category_ids(categories, {'non-classe'}), {1})
+
+    def test_missing_slug_or_name(self):
+        categories = [{'term_id': 1, 'name': 'Uncategorized'}, {'term_id': 2}]
+        self.assertEqual(catchall_category_ids(categories), {1})
+
+    def test_constant_matches_analyze_prompt(self):
+        """CATCHALL_CATEGORY_NAMES and agents/analyze.md must name the
+        same categories, or the prompt and the check disagree."""
+        from helpers import CATCHALL_CATEGORY_NAMES
+        prompt_path = os.path.join(
+            os.path.dirname(__file__), '..', 'agents', 'analyze.md'
+        )
+        with open(prompt_path) as f:
+            rule = next(
+                line for line in f if 'catch-all categories' in line
+            )
+        quoted = {name.lower() for name in re.findall(r'"([^"]+)"', rule)}
+        self.assertEqual(quoted, set(CATCHALL_CATEGORY_NAMES))
+
 
 def _cat(term_id, name, slug, count=0, parent=0):
     """Shorthand for building a category dict in tests."""

@@ -244,23 +244,26 @@ taxonomy, or a new category the user hasn't approved yet) before applying.
 categories, but they sometimes do anyway. Treat any catch-all in a
 suggestion's `cats` as a validation error, not something to spot later in
 the distribution counts. Catch-alls are exactly the categories named in
-`agents/analyze.md`'s do-not-suggest list, so the prompt and this check
-agree. The site's default category is not a catch-all just because it is
+`agents/analyze.md`'s do-not-suggest list, which `lib/helpers.py` keeps
+as `CATCHALL_CATEGORY_NAMES` and matches against each category's slug and
+name, so the prompt and this check agree. The site's default category is not a catch-all just because it is
 the default: on many sites it is a real topic ("Tech", "Personal"), and
 the analyze prompt never tells agents to avoid it.
 
 ```python
-from helpers import validate_no_catchall_categories
-catchall_names = {'uncategorized', 'asides'}  # keep in sync with agents/analyze.md
-catchall_ids = {
-    cat['term_id'] for cat in categories
-    if cat['name'].lower() in catchall_names
-}
+from helpers import catchall_category_ids, validate_no_catchall_categories
+catchall_ids = catchall_category_ids(categories)
 check = validate_no_catchall_categories(all_suggestions, catchall_ids)
+for warning in check['warnings']:
+    print(warning)
 if not check['valid']:
     for error in check['errors']:
         print(error)
 ```
+
+A warning means the site has none of the listed catch-all categories,
+so there was nothing to check; tell the user rather than treating it as
+a clean pass.
 
 Re-run the batches that hold posts in `flagged_posts` **once**, then
 validate again. Any post still flagged after that retry goes to the user
