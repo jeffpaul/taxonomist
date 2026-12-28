@@ -822,7 +822,13 @@ def validate_no_catchall_categories(suggestions, catchall_ids):
 
     errors = []
     if flagged:
-        post_ids = sorted(flagged, key=str)
+        # Sort numerically so the 20 IDs shown are the lowest ones; any
+        # non-int post_id (a malformed entry) sorts last instead of raising.
+        post_ids = sorted(
+            flagged,
+            key=lambda pid: (not isinstance(pid, int),
+                             pid if isinstance(pid, int) else str(pid)),
+        )
         errors.append(
             f'{len(flagged)} post(s) suggested a catch-all category ('
             + ', '.join(f'{cid} ({n}x)' for cid, n in counts.most_common(10))

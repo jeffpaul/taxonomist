@@ -1337,6 +1337,21 @@ class TestValidateNoCatchallCategories(unittest.TestCase):
         self.assertIn('101', check['errors'][0])
         self.assertIn('103', check['errors'][0])
 
+    def test_error_lists_lowest_post_ids_numerically(self):
+        """Regression: post IDs were sorted as strings, so 1002 came
+        before 23 and the IDs shown weren't the lowest ones."""
+        suggestions = [{'post_id': pid, 'cats': [7]} for pid in range(1000, 1030)]
+        suggestions.append({'post_id': 23, 'cats': [7]})
+        check = validate_no_catchall_categories(suggestions, {7})
+        shown = check['errors'][0].split(': ', 1)[1]
+        self.assertTrue(shown.startswith('[23, 1000, 1001,'), shown)
+
+    def test_missing_post_id_does_not_break_sorting(self):
+        suggestions = [{'cats': [7]}, {'post_id': 5, 'cats': [7]}]
+        check = validate_no_catchall_categories(suggestions, {7})
+        self.assertFalse(check['valid'])
+        self.assertIn('[5, None]', check['errors'][0])
+
     def test_reports_every_catchall_on_a_post(self):
         suggestions = [{'post_id': 5, 'cats': [7, 12, 1]}]
         check = validate_no_catchall_categories(suggestions, {1, 7})
