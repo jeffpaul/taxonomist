@@ -330,8 +330,9 @@ def aggregate_results(results_dir):
         Dict with 'suggestions' (list of dicts), 'category_counts' (Counter),
         'new_category_counts' (Counter of new cat name -> count), and
         'new_category_parents' (dict of new cat name -> Counter of suggested
-        parent_slug -> count; only names that received at least one parent
-        hint appear).
+        parent_slug -> count). Every new cat name has an entry. A plain
+        string, or an object with no or a null parent_slug, is a vote for
+        the top level and is counted under None.
     """
     suggestions_by_post_id = {}
     unkeyed_suggestions = []
@@ -358,8 +359,7 @@ def aggregate_results(results_dir):
         for cat in post.get('new_cats', []):
             name, parent_slug = _parse_new_cat(cat)
             new_cat_counts[name] += 1
-            if parent_slug:
-                new_cat_parents.setdefault(name, Counter())[parent_slug] += 1
+            new_cat_parents.setdefault(name, Counter())[parent_slug or None] += 1
 
     return {
         'suggestions': all_suggestions,

@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import Counter
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'lib'))
 # urllib.parse is used to round-trip wp_urlencode output through PHP-style
@@ -345,21 +346,42 @@ class TestAggregateResults(unittest.TestCase):
             parents = result['new_category_parents']
             self.assertEqual(new_counts['Full Site Editing'], 4)
             self.assertEqual(new_counts['Development'], 1)
-            self.assertEqual(parents['Full Site Editing']['themes'], 2)
-            self.assertEqual(parents['Full Site Editing']['wordpress'], 1)
+            # Plain strings and null parent_slugs are top-level votes (None).
+            self.assertEqual(parents, {
+                'Full Site Editing': Counter({'themes': 2, None: 1, 'wordpress': 1}),
+                'Development': Counter({None: 1}),
+            })
             self.assertEqual(
                 parents['Full Site Editing'].most_common(1)[0][0], 'themes'
             )
-            # A null parent_slug is not a parent hint.
-            self.assertNotIn('Development', parents)
 
-    def test_new_category_parents_empty_for_string_new_cats(self):
+    def test_top_level_votes_outweigh_a_single_parent_hint(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            entries = [
+                {'post_id': i, 'cats': [10], 'new_cats': ['Full Site Editing']}
+                for i in range(1, 6)
+            ]
+            entries.append({'post_id': 6, 'cats': [10], 'new_cats': [
+                {'name': 'Full Site Editing', 'parent_slug': 'themes'},
+            ]})
+            self._write_result(tmpdir, 'result-000.json', entries)
+            parents = aggregate_results(tmpdir)['new_category_parents']
+            self.assertEqual(
+                parents['Full Site Editing'], Counter({None: 5, 'themes': 1})
+            )
+            self.assertIsNone(parents['Full Site Editing'].most_common(1)[0][0])
+
+    def test_string_only_new_cats_get_a_top_level_entry(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             self._write_result(tmpdir, 'result-000.json', [
                 {'post_id': 1, 'cats': [10], 'new_cats': ['Jazz']},
             ])
             result = aggregate_results(tmpdir)
-            self.assertEqual(result['new_category_parents'], {})
+            self.assertEqual(result['new_category_parents'], {'Jazz': Counter({None: 1})})
+            # The lookup AGENTS.md documents never raises KeyError.
+            self.assertIsNone(
+                result['new_category_parents']['Jazz'].most_common(1)[0][0]
+            )
 
     def test_sorted_file_order(self):
         with tempfile.TemporaryDirectory() as tmpdir:

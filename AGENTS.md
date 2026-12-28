@@ -260,10 +260,10 @@ results = aggregate_results('data/results/')
 suggestions = results['suggestions']        # list of suggestion dicts
 category_counts = results['category_counts']  # Counter of slug -> count
 new_category_counts = results['new_category_counts']  # Counter of new cat name -> count
-new_category_parents = results['new_category_parents']  # {new cat name: Counter of parent_slug -> count}
+new_category_parents = results['new_category_parents']  # {new cat name: Counter of parent_slug (None = top level) -> count}
 ```
 
-Analysis agents may suggest a parent for a new category (`{"name": ..., "parent_slug": ...}` in `new_cats`; see `agents/analyze.md`). `new_category_parents` collects those hints. When building `create` actions for the hierarchy tree view, use the most common hint as the default `parent_slug` (`new_category_parents[name].most_common(1)[0][0]`), and call out in the plan any name whose agents disagreed on the parent. The user still makes the final call during plan review.
+Analysis agents may suggest a parent for a new category (`{"name": ..., "parent_slug": ...}` in `new_cats`; see `agents/analyze.md`). A plain string is a vote for the top level. `new_category_parents` has an entry for every new category name and counts each vote, with top-level votes under `None`. When building `create` actions for the hierarchy tree view, use the most common vote as the default (`new_category_parents[name].most_common(1)[0][0]`): a slug becomes the action's `parent_slug`, and `None` means omit `parent_slug` so the category is created at the top level. If a name's Counter has more than one key, the agents disagreed on where it belongs, so call that out in the plan. The user still makes the final call during plan review.
 
 Posts are split into adaptively-sized batches (calculated from actual content length to stay under the 10K token Read limit) and analyzed by parallel AI agents. Each agent receives:
 - The full post content (not truncated)
