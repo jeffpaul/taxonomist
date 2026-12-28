@@ -504,10 +504,10 @@ def validate_suggestions(suggestions):
 
     Each entry must have an integer "post_id" and a list "cats".
     Values in "cats" must be category term IDs.
-    "new_cats" is optional. Each of its entries is either a new category
-    name string, or an object with a non-empty string "name" and an
-    optional "parent_slug" (string slug of an existing category, or null
-    for root-level).
+    "new_cats" is optional. Each of its entries is either a non-empty new
+    category name string, or an object with a non-empty string "name" and
+    an optional "parent_slug" (non-empty slug of an existing category, or
+    null for root-level). Objects may not carry any other keys.
 
     Args:
         suggestions: Parsed JSON list from a result file.
@@ -546,20 +546,37 @@ def validate_suggestions(suggestions):
     return {'valid': not errors, 'errors': errors}
 
 
+_NEW_CAT_KEYS = frozenset({'name', 'parent_slug'})
+
+
 def _new_cat_error(cat):
     """
     Return a validation error for one "new_cats" entry, or None if valid.
+
+    Unknown keys are rejected so a misspelled hint (e.g. "parent" instead
+    of "parent_slug") fails loudly instead of being dropped.
     """
     if isinstance(cat, str):
+        if not cat.strip():
+            return '"new_cats" strings must be non-empty'
         return None
     if not isinstance(cat, dict):
         return '"new_cats" entries must be strings or objects'
     name = cat.get('name')
     if not isinstance(name, str) or not name.strip():
         return '"new_cats" objects must have a non-empty string "name"'
+    unknown = sorted(set(cat) - _NEW_CAT_KEYS)
+    if unknown:
+        keys = ', '.join(f'"{key}"' for key in unknown)
+        return (
+            f'"new_cats" entry "{name}": unknown key(s) {keys}; '
+            'only "name" and "parent_slug" are allowed'
+        )
     parent_slug = cat.get('parent_slug')
-    if parent_slug is not None and not isinstance(parent_slug, str):
-        return f'"new_cats" entry "{name}": "parent_slug" must be string or null'
+    if parent_slug is not None and (
+        not isinstance(parent_slug, str) or not parent_slug.strip()
+    ):
+        return f'"new_cats" entry "{name}": "parent_slug" must be a non-empty string or null'
     return None
 
 

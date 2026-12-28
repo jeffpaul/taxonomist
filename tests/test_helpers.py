@@ -582,8 +582,35 @@ class TestValidateSuggestions(unittest.TestCase):
         result = validate_suggestions(data)
         self.assertFalse(result['valid'])
         self.assertTrue(
-            any('"parent_slug" must be string or null' in e for e in result['errors'])
+            any('"parent_slug" must be a non-empty string or null' in e
+                for e in result['errors'])
         )
+
+    def test_new_cats_object_rejects_blank_parent_slug(self):
+        for blank in ('', '  '):
+            data = [{'post_id': 1, 'cats': [10], 'new_cats': [
+                {'name': 'FSE', 'parent_slug': blank},
+            ]}]
+            result = validate_suggestions(data)
+            self.assertFalse(result['valid'], blank)
+            self.assertTrue(
+                any('"parent_slug" must be a non-empty string or null' in e
+                    for e in result['errors'])
+            )
+
+    def test_new_cats_object_rejects_unknown_keys(self):
+        data = [{'post_id': 1, 'cats': [10], 'new_cats': [
+            {'name': 'FSE', 'parent': 'themes'},
+        ]}]
+        result = validate_suggestions(data)
+        self.assertFalse(result['valid'])
+        self.assertTrue(any('unknown key(s) "parent"' in e for e in result['errors']))
+
+    def test_new_cats_rejects_blank_strings(self):
+        data = [{'post_id': 1, 'cats': [10], 'new_cats': ['  ']}]
+        result = validate_suggestions(data)
+        self.assertFalse(result['valid'])
+        self.assertTrue(any('"new_cats" strings must be non-empty' in e for e in result['errors']))
 
 
 class TestValidateBackup(unittest.TestCase):
