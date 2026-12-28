@@ -1301,7 +1301,6 @@ class TestValidateCategoryIds(unittest.TestCase):
         self.assertTrue(check['valid'])
 
 
-
 class TestValidateNoCatchallCategories(unittest.TestCase):
     """Tests for the catch-all category gate (issue #45).
 
