@@ -355,6 +355,23 @@ class TestAggregateResults(unittest.TestCase):
                 parents['Full Site Editing'].most_common(1)[0][0], 'themes'
             )
 
+    def test_new_cats_without_a_name_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self._write_result(tmpdir, 'result-000.json', [
+                {'post_id': 1, 'cats': [10], 'new_cats': [
+                    {'parent_slug': 'themes'},
+                    {'name': '  '},
+                    {'name': None},
+                    '',
+                    7,
+                    ['Jazz'],
+                    'Jazz',
+                ]},
+            ])
+            result = aggregate_results(tmpdir)
+            self.assertEqual(result['new_category_counts'], Counter({'Jazz': 1}))
+            self.assertEqual(result['new_category_parents'], {'Jazz': Counter({None: 1})})
+
     def test_top_level_votes_outweigh_a_single_parent_hint(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             entries = [

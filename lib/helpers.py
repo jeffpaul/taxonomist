@@ -321,7 +321,8 @@ def aggregate_results(results_dir):
     "new_cats" entries may be plain name strings or objects with a "name"
     and an optional "parent_slug" (see validate_suggestions()). Both forms
     are counted by name, so "Jazz" and {"name": "Jazz"} are the same
-    suggestion.
+    suggestion. Entries without a non-empty string name are skipped, since
+    this runs before validate_suggestions() in the documented workflow.
 
     Args:
         results_dir: Directory containing result-NNN.json files.
@@ -358,6 +359,8 @@ def aggregate_results(results_dir):
             cat_counts[cat] += 1
         for cat in post.get('new_cats', []):
             name, parent_slug = _parse_new_cat(cat)
+            if name is None:
+                continue
             new_cat_counts[name] += 1
             new_cat_parents.setdefault(name, Counter())[parent_slug or None] += 1
 
@@ -375,10 +378,16 @@ def _parse_new_cat(entry):
 
     Accepts either a plain name string or an object with "name" and an
     optional "parent_slug". parent_slug is None when absent or null.
+    Returns (None, None) for an entry without a non-empty string name, so
+    callers can skip it rather than count a category named None.
     """
     if isinstance(entry, dict):
-        return entry.get('name'), entry.get('parent_slug')
-    return entry, None
+        name, parent_slug = entry.get('name'), entry.get('parent_slug')
+    else:
+        name, parent_slug = entry, None
+    if not isinstance(name, str) or not name.strip():
+        return None, None
+    return name, parent_slug
 
 
 def aggregate_tag_results(results_dir):
