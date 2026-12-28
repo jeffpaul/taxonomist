@@ -1690,9 +1690,11 @@ class TestDetectOrphans(unittest.TestCase):
 # --- Tag support ---
 
 class TestAggregateTagResults(unittest.TestCase):
-    """Tests for combining per-batch tag-result files. Mirrors
-    TestAggregateResults exactly, against tag-result-NNN.json / 'tags' /
-    'new_tags' instead of result-NNN.json / 'cats' / 'new_cats'."""
+    """Tests for combining per-batch tag-result files. Mirrors the core
+    TestAggregateResults cases, against tag-result-NNN.json / 'tags' /
+    'new_tags' instead of result-NNN.json / 'cats' / 'new_cats'. 'new_tags'
+    stays strings only, so the new_cats object and parent cases don't
+    apply."""
 
     def _write_result(self, tmpdir, name, data):
         path = os.path.join(tmpdir, name)

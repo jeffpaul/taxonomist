@@ -394,9 +394,11 @@ def aggregate_tag_results(results_dir):
     """
     Combine per-batch tag-analysis result files into a single suggestions list.
 
-    Mirrors aggregate_results() exactly, but reads tag-result-NNN.json
-    files and each suggestion's 'tags' / 'new_tags' keys instead of
-    'cats' / 'new_cats'. Kept as a separate function (rather than a
+    Mirrors aggregate_results(), but reads tag-result-NNN.json files and
+    each suggestion's 'tags' / 'new_tags' keys instead of 'cats' /
+    'new_cats'. Unlike 'new_cats', 'new_tags' entries are always plain
+    name strings (tags are flat), so there is no parent_slug handling and
+    no 'new_tag_parents' key. Kept as a separate function (rather than a
     parameter on aggregate_results) so category and tag result
     directories can never be accidentally cross-read.
 
@@ -584,8 +586,10 @@ def validate_tag_suggestions(suggestions):
     """
     Validate that a tag-suggestions JSON has the expected structure.
 
-    Mirrors validate_suggestions() exactly, checking 'tags' / 'new_tags'
-    instead of 'cats' / 'new_cats'.
+    Mirrors validate_suggestions(), checking 'tags' / 'new_tags' instead
+    of 'cats' / 'new_cats'. Unlike 'new_cats', 'new_tags' entries must be
+    plain strings: tags are flat, so there is no object form with a
+    parent_slug.
 
     Args:
         suggestions: Parsed JSON list from a tag-result file.
