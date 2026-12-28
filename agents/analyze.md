@@ -55,7 +55,7 @@ Confidence levels:
 
 - Read the FULL content, not just the title
 - **Use the actual `post_id` from each post's JSON, NOT the array index.** If the first post has `"post_id": 2632`, output `2632`, not `0`. Getting this wrong causes categories to be applied to the wrong posts.
-- Do NOT suggest catch-all categories like "Uncategorized" or "Asides"
+- Do NOT suggest the catch-all categories "Uncategorized" or "Asides". Result validation rejects any post that gets one.
 - A post about a WordPress plugin is "WordPress", not "Software"
 - A post sharing a link with brief commentary is "Links" (if that category exists)
 - A genuinely brief post with no clear topic → "Personal" or leave cats empty

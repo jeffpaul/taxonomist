@@ -243,17 +243,18 @@ taxonomy, or a new category the user hasn't approved yet) before applying.
 `agents/analyze.md` tells analyze agents not to suggest catch-all
 categories, but they sometimes do anyway. Treat any catch-all in a
 suggestion's `cats` as a validation error, not something to spot later in
-the distribution counts. Catch-alls are the site's default category (from
-the pre-analysis backup's `default_category_slug`) plus every category
-named in `agents/analyze.md`'s do-not-suggest list.
+the distribution counts. Catch-alls are exactly the categories named in
+`agents/analyze.md`'s do-not-suggest list, so the prompt and this check
+agree. The site's default category is not a catch-all just because it is
+the default: on many sites it is a real topic ("Tech", "Personal"), and
+the analyze prompt never tells agents to avoid it.
 
 ```python
 from helpers import validate_no_catchall_categories
 catchall_names = {'uncategorized', 'asides'}  # keep in sync with agents/analyze.md
 catchall_ids = {
     cat['term_id'] for cat in categories
-    if cat['slug'] == backup['default_category_slug']
-    or cat['name'].lower() in catchall_names
+    if cat['name'].lower() in catchall_names
 }
 check = validate_no_catchall_categories(all_suggestions, catchall_ids)
 if not check['valid']:
@@ -261,11 +262,12 @@ if not check['valid']:
         print(error)
 ```
 
-Every post in `flagged_posts` must be re-analyzed (re-run its batch) or
-reclassified with the user before applying. Do NOT just strip the
-catch-all ID from `cats`: if it was the only suggestion, that leaves an
-empty list, and an empty `cats` wipes the post's categories at apply time
-(see `agents/apply.md`).
+Re-run the batches that hold posts in `flagged_posts` **once**, then
+validate again. Any post still flagged after that retry goes to the user
+to reclassify as part of the plan review; do not keep re-running. Do NOT
+just strip the catch-all ID from `cats`: if it was the only suggestion,
+that leaves an empty list, and an empty `cats` wipes the post's
+categories at apply time (see `agents/apply.md`).
 
 ### 4. Category distribution review
 

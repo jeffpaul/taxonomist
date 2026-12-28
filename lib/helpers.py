@@ -754,18 +754,19 @@ def validate_no_catchall_categories(suggestions, catchall_ids):
     """
     Flag suggestions that put a post in a catch-all category.
 
-    agents/analyze.md tells analyze agents not to suggest catch-all
-    categories (the site default, "Uncategorized", "Asides", …), but in
-    practice they sometimes do anyway. Nothing else in the validation
+    agents/analyze.md tells analyze agents not to suggest the catch-all
+    categories "Uncategorized" and "Asides", but in practice they
+    sometimes do anyway. Nothing else in the validation
     pipeline catches it, so without this gate those posts only surface if
     a human happens to spot them during plan review (issue #45).
 
     Args:
         suggestions: List of suggestion dicts (each with a 'cats' list of
             integer term IDs).
-        catchall_ids: Iterable of catch-all category term IDs (ints) —
-            the site's default category plus any category named in the
-            analyze prompt's do-not-suggest list.
+        catchall_ids: Iterable of catch-all category term IDs (ints):
+            the categories named in the analyze prompt's do-not-suggest
+            list. The site default is not included unless it is on that
+            list.
 
     Returns:
         A dict with keys:
